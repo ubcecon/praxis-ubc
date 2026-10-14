@@ -6,7 +6,9 @@ description: "This notebook introduces you to some fundamental statistics and ba
 categories: [introduction, beginner, probability, data, descriptive statistics, data visualization, inferential statistics, probability notation, joint-probability, distributions, data types, R, econ 325]
 toc: true
 execute:
-  eval: false
+  eval: true
+  echo: true
+  output: true
 format: 
   html: default
   ipynb:
@@ -851,6 +853,7 @@ library(tidyverse)
 This plot works great when we are interested in showing relationships and groupings among variables from relatively large datasets
 
 ```{r}
+#| fig-width: 9
 scatter <- ggplot(data = salmon_data, aes(x = length, y = mass, color = species))+
   labs(x ="length of fish (cm)",
        y = "mass of fish (kg)", 
@@ -861,11 +864,8 @@ scatter <- ggplot(data = salmon_data, aes(x = length, y = mass, color = species)
     axis.title = element_text(size = 18),
     axis.text = element_text(size = 16),
     legend.text = element_text(size = 14),
-    legend.title = element_text(size = 16)) +
-  theme(aspect.ratio = 1.5
-   )
+    legend.title = element_text(size = 16))
 scatter + geom_point(pch = 19, cex = 2.6) + scale_color_brewer(palette="Set2")
-scatter
 ```
 
 > A **line plot** visualizes trends with respect to an independent, ordered quantity (e.g., time).
@@ -873,6 +873,7 @@ scatter
 This plot works great when one of our variables is ordinal (time-like) or when we want to display multiple series on a common timeline.
 
 ```{r}
+#| warning: false
 line <- ggplot(data = population_data, aes(x = year, y = run_size, color = region))+
   labs(x ="Year",
       y = "Run Size (conservation units)",
@@ -886,7 +887,6 @@ line <- ggplot(data = population_data, aes(x = year, y = run_size, color = regio
 
   
 line + geom_line(size = 1.5) + scale_color_brewer(palette="Accent")
-line
 ```
 
 > A **bar plot** visualizes comparisons of amounts.
@@ -905,7 +905,6 @@ bar <- ggplot(data = salmon_data, aes(species, fill = species))+
     ) 
 
 bar + geom_bar() + scale_fill_manual(values = c("#EAB676","#CADFBB","#D0E5E9","#F8DDF2","#FFA095"))  
-bar
 ```
 
 > A **histogram** visualizes the distribution of one quantitative variable
@@ -924,7 +923,6 @@ histogram <- ggplot(data = salmon_data, aes(length)) +
     ) 
 
 histogram + geom_histogram(fill = "darkseagreen3", color = "darkseagreen4", binwidth = 5)
-histogram
 ```
 
 ### Summary Statistics and Central Tendency
@@ -942,7 +940,8 @@ $$
 $$
 
 ```{r}
-view(salmon_data) #run this cell to call the table of data from before  
+head(salmon_data) #run this cell to call the table of data from before  
+view(salmon_data)
 ```
 
 **Question 15:** What is the mean length of the first 10 salmon in this dataset? Please round your answer to two decimal places.
@@ -1117,7 +1116,13 @@ A model like this is our description of what this relationship is - but it depen
 -   The $\beta_0$ and $\beta_1$ are **parameters** of the model: they are numbers that determine the relationship (intercept and slope) between $M_i$ and $W_i$. In our model $\beta_0$ is the intercept, which tells us where the line hits the y-axis. $\beta_1$ is the slope, which tells us how rapidly \$M_i \$ changes with respect to $W_i$
 -   This is a linear relationship because the model we have specified is linear in the coefficients, giving us an equation of a straight line through the data.
 
-Let's try this out on our own dataset. Use the below sliders to move the line around. See if you can get a line running through all the data points.
+Let's try this out on our own dataset. Use the above sliders to move the line around. See if you can get a line running through all the data points.
+
+```{r}
+a = -1
+b =  -0.4
+ #Change these numbers and re-run the cell!
+```
 
 ```{r}
 plot(salmon_data$length,
@@ -1128,12 +1133,6 @@ plot(salmon_data$length,
      col = 'darkorchid4')
 abline(a, b, col = "black")
 #abline(reg = lm(salmon_data$mass ~ salmon_data$length), col = "black")
-```
-
-```{r}
-a = -1
-b =  -0.4
- #Change these numbers and re-run the cell!
 ```
 
 Of course, we will never get a line which goes through every point; it is unlikely, if not impossible, for ($M_i = \beta_0 + \beta_1 W_i$) to completely explain everything about our data. We need to include a term which captures everything which is *not* described by this relationship. This is called the *residual* term (meaning "leftover"). The $\epsilon_i$ is the **residual**: a component that corresponds to the part of the data which is *not* described by the model
@@ -1301,23 +1300,20 @@ histogram_5_samples #run this cell to view the our five_sample_histogram
 Suppose we kept repeating this with new samples asking this same question, and continued calculating this proportion. The results are displayed below.
 
 ```{r}
-#| eval: false
 sample_data <- read.csv("datasets/sample_proportions.csv")
-View(sample_data) ## run this cell to view the dataset
+head(sample_data) ## run this cell to view the dataset
+view(sample_data)
 ```
 
 Now change the histogram to add more lines of data to the histogram in increments of ten in the indicated place below ("change me"), until you've included all 100 observations. Re-run the whole cell after every addition to see how adding more samples changes the histogram.
 
 ```{r}
-#| eval: false
 histogram_100_samples <- ggplot(data = sample_data[1:100 #(change me --> 1:10, 1:20, 1:30... etc.)!
                                            
                                            ,],  aes(x = Proportion)) +
   geom_histogram(fill = "dodgerblue3", color = "lightgrey", bins = 8) +
-  labs(x = "Sample proportions", y = "Count", main = "Histogram: 100 Samples") +
-  theme(
-    axis.title = element_text(size = 24),
-    axis.text = element_text(size = 22))
+  labs(x = "Sample proportions", y = "Count", title = "Histogram: 100 Samples") +
+  theme(text = element_text(size = 12))
 
 histogram_100_samples
 ```
