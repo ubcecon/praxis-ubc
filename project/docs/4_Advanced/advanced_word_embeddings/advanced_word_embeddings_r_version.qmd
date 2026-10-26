@@ -10,13 +10,17 @@ format:
         display_name: R
         language: R
         name: r
+execute:
+  eval: true
+  echo: true
+  output: true
 ---
 
 *R Version*
 
 <div>
 
-<img src="media/word_embedding_cover_art.png" width="1000"/>
+<img src="media/word_embedding_cover_art.png" style="max-width: 100%;"/>
 
 </div>
 
@@ -79,7 +83,7 @@ Building off of the definition above, word embeddings are one way that humans ca
 For example, if we are trying to answer a research question about how popular a term is on the web at a given time, we might use a simple word frequency analysis to count how many times the word "candidate" shows up in tweets during a defined electoral period. However, if we wanted to gain a more nuanced understanding of what kind of language, biases or attitudes contextualize the term, "candidate" in discourse, we would need to use a method like word embedding to encode meaning into our understanding of how people have talked about candidates over time. Instead of describing our text as a series of word counts, we would treat our text like coordinates in space, where similar words and concepts are closer to each other, and words that are different from each other are further away.
 
 <p align="center">
-<img src="media/word_frequency_vs_word_embeddings.png" alt="Comparing word frequency count and word embedding methods" style="max-width: 950px;">
+<img src="media/word_frequency_vs_word_embeddings.png" alt="Comparing word frequency count and word embedding methods" style="max-width: 100%;">
 </p>
 
 
@@ -251,6 +255,8 @@ To begin, we are going to install and load a few packages that are necessary for
 
 ```{r}
 #| tags: []
+#| warning: false
+#| message: false
 # Load the required libraries
 library(tidyverse)
 library(repr)
@@ -266,6 +272,7 @@ options(jupyter.plot_mimetypes = "image/png")
 ```
 
 ```{r}
+#| warning: false
 # Time: 30s
 library(reticulate)
 gensim <- import("gensim")
@@ -414,6 +421,7 @@ We hope that some of these differences will come through in our analysis.
 
 ```{r}
 #| tags: []
+#| warning: false
 # Load the required libraries
 library(tidyverse)
 library(repr)
@@ -482,7 +490,9 @@ colnames(dtm_df_novel) <- colnames(dtm)
 rownames(dtm_df_novel) <- novel_names
 
 # Print the resulting data frame
-tail(dtm_df_novel)
+# (it has one column per term, so we show the dimensions and a preview of the first few terms)
+dim(dtm_df_novel)
+tail(dtm_df_novel)[, 1:10]
 ```
 
 ```{r}
@@ -781,7 +791,10 @@ This create a 100-dimension representation of specific words in the text corpus.
 # Return dense word vector
 vector <- model$wv$get_vector("whale")
 
-data.frame(dimension = 1:100, value = vector)
+# Show the first and last five of the 100 dimensions, with an ellipsis for the rest
+df <- data.frame(dimension = 1:100, value = sprintf("% .6f", vector))
+print(rbind(df[1:5, ], data.frame(dimension = "...", value = "..."), df[96:100, ]),
+      row.names = FALSE)
 ```
 
 ## Vector-Space Operations
@@ -805,7 +818,8 @@ similarity
 # Find nearest word vectors by cosine distance
 
 most_similar <- model$wv$most_similar("pride")
-most_similar
+data.frame(word  = sapply(most_similar, `[[`, 1),
+           score = round(sapply(most_similar, `[[`, 2), 3))
 ```
 
 ```{r}
@@ -828,15 +842,16 @@ A word embedding may encode both primary and secondary meanings that are both pr
 # to get a sense for its primary meaning
 
 most_similar <- model$wv$most_similar("bank")
-most_similar
+data.frame(word  = sapply(most_similar, `[[`, 1),
+           score = round(sapply(most_similar, `[[`, 2), 3))
 ```
 
 ```{r}
 # Remove the sense of "river bank" from "bank" and see what is left
 
 result <- model$wv$most_similar(positive = "bank", negative = "river")
-
-result
+data.frame(word  = sapply(result, `[[`, 1),
+           score = round(sapply(result, `[[`, 2), 3))
 ```
 
 ## Analogy
@@ -848,14 +863,16 @@ Analogies are rendered as simple mathematical operations in vector space. For ex
 # to get a sense for its primary meaning
 
 most_similar <- model$wv$most_similar("king")
-most_similar
+data.frame(word  = sapply(most_similar, `[[`, 1),
+           score = round(sapply(most_similar, `[[`, 2), 3))
 ```
 
 ```{r}
 # The canonic word2vec analogy: King - Man + Woman -> Queen
 
 result <- model$wv$most_similar(positive = c("woman", "king"), negative = "man")
-result
+data.frame(word  = sapply(result, `[[`, 1),
+           score = round(sapply(result, `[[`, 2), 3))
 ```
 
 ### Gendered Vectors
@@ -867,14 +884,16 @@ Can we find gender a la Schmidt (2015)? (Note that this method uses vector proje
 # Feminine Vector
 
 result <- model$wv$most_similar(positive = c("she", "her", "hers", "herself"), negative = c("he", "him", "his", "himself"))
-result
+data.frame(word  = sapply(result, `[[`, 1),
+           score = round(sapply(result, `[[`, 2), 3))
 ```
 
 ```{r}
 # Masculine Vector
 
 result <- model$wv$most_similar(positive = c("he", "him", "his", "himself"), negative = c("she", "her", "hers", "herself"))
-result
+data.frame(word  = sapply(result, `[[`, 1),
+           score = round(sapply(result, `[[`, 2), 3))
 ```
 
 ## Visualization
@@ -885,7 +904,13 @@ result
 
 key_to_index <- model$wv$key_to_index #this stores the index of each word in the model
 
-head(key_to_index)
+# The vocabulary is an ordered word -> ID table. The ID is the row number
+# of that word's vector in the model (get_vector(0) returns "the"'s vector).
+vocab_df <- data.frame(word = names(key_to_index), index = unname(unlist(key_to_index)))
+print(rbind(vocab_df[1:10, ],
+            data.frame(word = "...", index = "..."),
+            vocab_df[(nrow(vocab_df) - 9):nrow(vocab_df), ]),
+      row.names = FALSE)
 ```
 
 ```{r}
@@ -906,9 +931,9 @@ her_tokens <- sapply(similarity_result, function(item) item[1])
 ```
 
 ```{r}
-her_tokens_first_15 <- her_tokens[1:15]
+her_tokens_first_15 <- unlist(her_tokens[1:15])
 
-# Inspect list
+# Inspect list (these are the labels that will appear on the plot)
 her_tokens_first_15
 ```
 
@@ -924,8 +949,8 @@ for (i in 1:length(her_tokens)){
     
 }
 
-# Print the vectors matrix
-head(vectors_matrix, n = 5)            
+# Shape of the vectors matrix: 50 tokens x 100 dimensions
+str(unname(vectors_matrix))
 ```
 
 ```{r}
@@ -934,8 +959,8 @@ head(vectors_matrix, n = 5)
 
 dist_matrix <- as.matrix(proxy::dist(vectors_matrix, by_rows = TRUE, method = "cosine"))
 
-# Print the distance matrix
-head(dist_matrix, n = 5)
+# Corner of the 50 x 50 distance matrix
+round(unname(dist_matrix[1:5, 1:6]), 3)
 ```
 
 ```{r}
@@ -1031,12 +1056,16 @@ ecco_model <- gensim$models$KeyedVectors$load_word2vec_format('resources/word2ve
 ```{r}
 # What are similar words to BANK?
 
-ecco_model$most_similar('bank')
+ecco_similar <- ecco_model$most_similar('bank')
+data.frame(word  = sapply(ecco_similar, `[[`, 1),
+           score = round(sapply(ecco_similar, `[[`, 2), 3))
 ```
 
 ```{r}
 # What if we remove the sense of "river bank"?
-ecco_model$most_similar(positive = list('bank'), negative = list('river'))
+ecco_similar <- ecco_model$most_similar(positive = list('bank'), negative = list('river'))
+data.frame(word  = sapply(ecco_similar, `[[`, 1),
+           score = round(sapply(ecco_similar, `[[`, 2), 3))
 ```
 
 ## Exercises!
@@ -1044,6 +1073,8 @@ ecco_model$most_similar(positive = list('bank'), negative = list('river'))
 See if you can attempt the following exercises on your own!
 
 ```{r}
+#| eval: false
+#| classes: "question"
 ## EX. Use the most_similar method to find the tokens nearest to 'car' in either model.
 ##     Do the same for 'motorcar'.
 
@@ -1053,10 +1084,14 @@ model$wv$most_similar("car")
 ```
 
 ```{r}
+#| eval: false
+#| classes: "question"
 model$wv$most_similar('motorcar')
 ```
 
 ```{r}
+#| eval: false
+#| classes: "question"
 ## EX. How does our model answer the analogy: MADRID is to SPAIN as PARIS is to __________
 
 ## Q.  What has our model learned about nation-states?
@@ -1066,6 +1101,8 @@ model$wv$most_similar(positive = c('paris', 'spain'), negative = c('madrid'))
 ```
 
 ```{r}
+#| eval: false
+#| classes: "question"
 ## EX. Perform the canonic Word2Vec addition again but leave out a term:
 ##     Try 'king' - 'man', 'woman' - 'man', 'woman' + 'king'
 
@@ -1083,12 +1120,16 @@ model$wv$most_similar(positive = c('woman'), negative = c('man'))
 ```
 
 ```{r}
+#| eval: false
+#| classes: "question"
 # ECCO model: RICHES are to VIRTUE what LEARNING is to ??
 
 ecco_model$most_similar(positive = c('learning', 'virtue'), negative = c('riches'))
 ```
 
 ```{r}
+#| eval: false
+#| classes: "question"
 #| scrolled: true
 # txtLab model: RICHES are to VIRTUE what LEARNING is to ??
 model$wv$most_similar(positive = c('learning', 'virtue'), negative = c('riches'))
