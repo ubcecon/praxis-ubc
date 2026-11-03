@@ -7,6 +7,11 @@ categories:
   - advanced
   - python
   - OpenAI
+execute:
+  eval: true
+  echo: true
+  output: true
+  warning: false
 format:
   html: default
   ipynb:
@@ -29,10 +34,30 @@ Here is a [cool video](https://www.youtube.com/watch?v=5sLYAQS9sWQ&ab_channel=IB
 
 # Setting Up the Environment
 
-Head to [ollama.com](https://ollama.com/) and download ollama locally. Then, in your terminal, run the code `ollama pull llama3` and wait for it to install
+Head to [ollama.com](https://ollama.com/download) and install Ollama locally. Start the Ollama app (or run `ollama serve` in a terminal) and leave it running while you work through this notebook.
 
 ## Installing Required Libraries
-Make sure to install the ollama library if you haven't already; in your terminal use the command `pip install ollama`. There will be various other packages you will be prompted to install later in this notebook. 
+
+This notebook needs a Python environment with the packages pinned in this folder's `requirements.txt`, plus a few system tools. From this notebook's folder, create and activate a fresh environment, then install the packages:
+
+```bash
+conda create -n llm python=3.11 -y
+conda activate llm
+pip install -r requirements.txt
+```
+
+`unstructured` uses `libmagic` and `poppler` to read PDFs, and `tesseract` for OCR. Install them with your system's package manager:
+
+- **macOS:** `brew install libmagic poppler tesseract`
+- **Linux (Debian/Ubuntu):** `sudo apt-get install libmagic1 poppler-utils tesseract-ocr`
+- **Windows:** install the Poppler and Tesseract binaries, or run `conda install -c conda-forge poppler tesseract libmagic` inside the `llm` environment.
+
+Finally, download both models Ollama will use:
+
+```bash
+ollama pull llama3
+ollama pull nomic-embed-text
+```
 
 
 # Using an LLM (e.g., llama3)
@@ -80,7 +105,7 @@ HINT: *In your prompt specify that you don't want a long response. Without that,
 Here are a few questions you can use to check your understanding. Run the cell below before attempting the multiple choice questions.
 
 ```{python}
-from advanced_llm_apis2_tests.py import Tests
+from advanced_llm_apis2_tests import Tests
 ```
 
 ### Question 1
@@ -96,7 +121,19 @@ The output in JSON form uses the dictionary data type. What key (or sequence of 
 *Enter your answer below as a a string with one of A,B,C,D,E,F ie. "A"*
 
 ```{python}
+#| eval: false
+#| classes: "question"
+
 answer1 = #your answer here 
+
+Tests.test1(answer1)
+```
+
+```{python}
+#| eval: false
+#| classes: "answer"
+
+answer1 = "C"
 
 Tests.test1(answer1)
 ```
@@ -113,7 +150,19 @@ Out of the options below, which best describes what an LLM (Large Language Model
 *Enter your answer below as a a string with one of A,B,C,D ie. "A"*
 
 ```{python}
+#| eval: false
+#| classes: "question"
+
 answer2 = #your answer here 
+
+Tests.test2(answer2)
+```
+
+```{python}
+#| eval: false
+#| classes: "answer"
+
+answer2 = "B"
 
 Tests.test2(answer2)
 ```
@@ -131,13 +180,17 @@ Follow the steps below to get a comprehensive analysis using an LLM.
 
 First we will need to install various packages that will allow the PDF to be read and interpreted by the LLM. If you are interested in how this process works, feel free to open up the functions file as well as check out other lessons on word embeddings and creating RAGs. 
 
-```{python}
-%pip install --upgrade --q unstructured langchain
-%pip install --upgrade --q "unstructured[all-docs]"
-%pip install --q langchain_community langchain_text_splitters chromadb
-!brew install libmagic
-!brew install poppler
-!brew install tesseract
+```bash
+# Run these in your terminal, not in the notebook.
+pip install -r requirements.txt
+
+# Or install the packages directly, at the versions this notebook was tested with:
+pip install "unstructured[all-docs]==0.16.25" "pypdf==6.21.4"
+pip install "langchain==0.2.16" "langchain-community==0.2.16" "langchain-text-splitters==0.2.4" \
+  "chromadb==0.5.5" "posthog==3.7.0" "ollama==0.4.7" "numpy==1.26.4" "pandas==2.2.3"
+
+# System tools on macOS; see "Installing Required Libraries" above for Linux and Windows.
+brew install libmagic poppler tesseract
 ```
 
 #### Step 2
@@ -145,7 +198,7 @@ First we will need to install various packages that will allow the PDF to be rea
 Now we will import the pdf using the `load_file(...)` function.
 
 ```{python}
-from v2_functions import load_file
+from advanced_llm_apis2_functions import load_file
 
 path = "WEF_The_Global_Risks_Report_2024.pdf"
 
@@ -164,9 +217,7 @@ else:
 We will now embed to text into vectors and create a database from which the LLM will pull information from. We are essentially "translating" the contents of the pdf into a readable text for the LLM to use. Here, we use the function `process_and_store_pdf(...)`. 
 
 ```{python}
-from v2_functions import process_and_store_pdf
-
-!ollama pull nomic-embed-text
+from advanced_llm_apis2_functions import process_and_store_pdf
 
 vector_database = process_and_store_pdf(data)
 ```
@@ -176,7 +227,7 @@ vector_database = process_and_store_pdf(data)
 Now, we need to specify that we will be using the `llama3` LLM model and then use the function `setup_retriever_and_chain(..., ...)` which will make calls to the API to answer our prompts. Then, we will try answering a few prompts using the LLM!
 
 ```{python}
-from v2_functions import setup_retriever_and_chain
+from advanced_llm_apis2_functions import setup_retriever_and_chain
 
 # specify LLM model
 model = "llama3"

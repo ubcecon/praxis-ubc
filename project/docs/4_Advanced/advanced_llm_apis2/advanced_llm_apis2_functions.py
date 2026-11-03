@@ -1,4 +1,10 @@
-from langchain_community.document_loaders import UnstructuredPDFLoader
+import os
+
+# Chroma telemetry is not needed for this lesson; disabling it keeps the
+# notebook output clean (and avoids a PostHog round-trip on every collection).
+os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
+
+from langchain_community.document_loaders import PyPDFLoader
 from langchain_community.embeddings import OllamaEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import Chroma
@@ -10,10 +16,13 @@ from langchain.retrievers.multi_query import MultiQueryRetriever
 
 
 # Ingesting PDFs
+# PyPDFLoader returns one Document per page, so `data[0]` is the first page with
+# text. (UnstructuredPDFLoader returns the whole report as a single Document, and
+# its layout analyser trips over this PDF.)
 def load_file(local_path):
     if local_path:
-        loader = UnstructuredPDFLoader(file_path=local_path)
-        data = loader.load()
+        loader = PyPDFLoader(local_path)
+        data = [page for page in loader.load() if page.page_content.strip()]
         return data
     else:
         print("Upload a PDF file")
@@ -21,14 +30,15 @@ def load_file(local_path):
 
 # Vector Embeddings
 def process_and_store_pdf(data):
-    # Split and chunk the document
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=7500, chunk_overlap=100)
+    # Split and chunk the document. 5000 characters keeps every chunk under
+    # nomic-embed-text's 2048-token context (the original 7500 overflowed it).
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=5000, chunk_overlap=100)
     chunks = text_splitter.split_documents(data)
     
     # Add to vector database
     vector_db = Chroma.from_documents(
         documents=chunks, 
-        embedding=OllamaEmbeddings(model="nomic-embed-text", show_progress=True),
+        embedding=OllamaEmbeddings(model="nomic-embed-text", show_progress=False),
         collection_name="local-rag"
     )
     return vector_db
