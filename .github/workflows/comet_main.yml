@@ -150,15 +150,21 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.x'
+          python-version: '3.12'
 
+      - name: Install YAML parser for notebook metadata
+        run: python -m pip install 'PyYAML>=6,<7'
+
+      # prepare_colab_notebook.py stages the YAML metadata and removes answer blocks in the
+      # downloaded copy (the authoring QMD is untouched) before Quarto converts it.
       # clean_ipynb_titles.py rewrites the YAML front matter as a title block;
       # convert_ipynb_callouts.py rewrites ::: callout-* divs as styled HTML so they render correctly Jupyter/Colab from the .ipynb's
       # clean_ipynb_images.py ensures images properly render in Jupyter/Colab
-      # add_colab_setup.py which adds a cell that pulls the notebook's data folder when run on Colab (Added for the launch individual notebook feature)
-      - name: Convert QMD to IPYNB, clean titles, callouts and images
+      # add_colab_setup.py adds a cell that pulls the notebook's folder/files and chooses R or Python setup from the exported kernel
+      - name: Stage QMD metadata, convert to IPYNB, clean titles, callouts and images
         shell: bash
         run: |
+          cp meta/scripts/prepare_colab_notebook.py final-notebooks/
           cp meta/scripts/clean_ipynb_titles.py final-notebooks/
           cp meta/scripts/convert_ipynb_callouts.py final-notebooks/
           cp meta/scripts/clean_ipynb_images.py final-notebooks/
@@ -166,6 +172,7 @@ jobs:
           cd final-notebooks
           find . ! -path "*/slideshow/*" -name "*.qmd" -type f ! -name "*plan*" ! -name "*stub*" -print0 | while IFS= read -r -d '' file; do
             echo "Converting: $file"
+            python prepare_colab_notebook.py "$file"
             ipynb_file="${file%.qmd}.ipynb"
             rm -f -- "$ipynb_file"
             quarto convert "$file"
