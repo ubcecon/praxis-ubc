@@ -160,25 +160,40 @@ def normalized_colab_files(metadata, lesson_rel):
     return normalized
 
 
-def _declare_r_kernel(yaml_text):
+def _complete_kernelspec(spec):
+    """Return a canonical top-level kernelspec for a supported declaration."""
+    if not spec:
+        return None
+
+    language = _text(spec.get("language")).lower()
+    name = _text(spec.get("name")).lower()
+    if (language or name) in {"python", "python3"}:
+        language, name, default_display = "python", "python3", "Python 3"
+    elif is_r_kernelspec(spec) or (not language and name == "r"):
+        language, name, default_display = "r", "ir", "R"
+    else:
+        return None
+
+    return {
+        "display_name": _text(spec.get("display_name")) or default_display,
+        "language": language,
+        "name": name,
+    }
+
+
+def _declare_jupyter_kernel(yaml_text):
     data = _load_metadata(yaml_text)
     metadata = _colab_metadata(data)
-    spec = metadata["kernelspec"]
-    if not is_r_kernelspec(spec):
+    if metadata["jupyter_declared"]:
         return yaml_text
 
-    # A complete kernelspec lets Quarto convert R cells without a local IRkernel.
-    explicit = {"display_name": spec.get("display_name") or "R", "language": "r", "name": "ir"}
-    if not metadata["jupyter_declared"]:
-        declaration = yaml.safe_dump({"jupyter": {"kernelspec": explicit}}, sort_keys=False)
-        return yaml_text.rstrip("\n") + "\n" + declaration.rstrip("\n")
-
-    jupyter = data["jupyter"]
-    options = jupyter if isinstance(jupyter, dict) else {}
-    if options.get("kernelspec") == explicit:
+    explicit = _complete_kernelspec(metadata["kernelspec"])
+    if explicit is None:
         return yaml_text
-    data["jupyter"] = {**options, "kernelspec": explicit}
-    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True).rstrip("\n")
+
+    # A complete top-level kernelspec lets Quarto convert cells without a local kernel.
+    declaration = yaml.safe_dump({"jupyter": {"kernelspec": explicit}}, sort_keys=False)
+    return yaml_text.rstrip("\n") + "\n" + declaration.rstrip("\n")
 
 
 def _is_answer_div(attrs):
@@ -299,9 +314,9 @@ def prepare(qmd_path):
     changes = []
 
     if yaml_text is not None and yaml_text.strip():
-        yaml_text = _declare_r_kernel(yaml_text)
+        yaml_text = _declare_jupyter_kernel(yaml_text)
         if yaml_text != parts["yaml"]:
-            changes.append("declared R Jupyter kernelspec")
+            changes.append("declared Jupyter kernelspec")
 
     body = strip_answers(parts["body"])
     if body != parts["body"]:
