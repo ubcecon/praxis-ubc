@@ -49,7 +49,7 @@ jobs:
         with:
           path: source-notebooks
 
-        # Important: Never make it a blanket LFS:true as that would pull huge data like 1.7gb latest.db from SOCI-415 .jp2 is the only LFS-tracked type the notebooks actually load. So only that (or add more in the future). 
+      # Keep LFS downloads selective. Some unrelated lessons track datasets over 1 GB.
       - name: Fetch LFS content for the scans OCR loads
         run: git -C source-notebooks lfs pull --include="*.jp2"
 
@@ -65,12 +65,21 @@ jobs:
           ref: main
           path: datasets
 
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: Install YAML parser for notebook metadata
+        run: python -m pip install 'PyYAML>=6,<7'
+
         # Add file extensions of data and model files once all are on the main branch
       - name: Organize structure
         id: prep
         run: |
           mkdir -p final-notebooks/docs
  
+          # Preserve .r and .R helpers beside the lessons that source them.
           rsync -a --include '*/' \
             --include '*.ipynb' \
             --include '*.qmd' \
@@ -86,6 +95,8 @@ jobs:
             --include '*.txt' \
             --include '*.npy' \
             --include '*.py' \
+            --include '*.r' \
+            --include '*.R' \
             --include '*.pth' \
             --include '*.pt' \
             --include '*.pkl' \
@@ -104,6 +115,14 @@ jobs:
               echo "Warning: Dataset directory not found: $dataset_dir"
             fi
           done
+
+          # Add files declared in lesson front matter (colab-files). This copies
+          # shared data/helpers that are not part of the normal extension list and
+          # hydrates any that are still Git LFS pointers in the source checkout.
+          python source-notebooks/meta/scripts/collect_colab_files.py \
+            --docs final-notebooks/docs \
+            --source source-notebooks:project/docs \
+            --source datasets:project/docs
 
           echo "dir=$(pwd)/final-notebooks" >> $GITHUB_OUTPUT
 
