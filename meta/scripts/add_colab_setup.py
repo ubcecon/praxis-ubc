@@ -14,6 +14,7 @@ from prepare_colab_notebook import (
     is_r_kernelspec,
     normalized_colab_files,
     read_qmd_metadata,
+    split_front_matter,
 )
 
 DEFAULT_BRANCH = "praxis-notebooks"
@@ -233,7 +234,14 @@ def _validate_export(ipynb_path, nb, metadata):
         )
 
     if not any(cell.get("cell_type") == "code" for cell in nb.get("cells", [])):
-        raise RuntimeError(f"{ipynb_path}: the exported R notebook has no runnable code cells.")
+        # Text-only guides can declare an R kernel without containing R chunks.
+        source = ipynb_path.with_suffix(".qmd")
+        if source.is_file():
+            body = split_front_matter(source.read_text(encoding="utf-8"))["body"]
+            if _has_r_chunk(body):
+                raise RuntimeError(
+                    f"{ipynb_path}: the exported R notebook has no runnable code cells."
+                )
 
     for index, cell in enumerate(nb.get("cells", [])):
         if cell.get("cell_type") != "markdown":
